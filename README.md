@@ -1,11 +1,11 @@
 # OOTD Persona Research Lab
 
-A Streamlit web application for AI-assisted customer persona research. It creates two fictional customer personas for **OOTD**, a proposed weather-aware outfit app for the German market, and lets you interview them through a **local Ollama language model**. Every step is documented and can be exported for coursework.
+A Streamlit web application for AI-assisted customer persona research. It creates two fictional customer personas for **OOTD**, a proposed weather-aware outfit app for the German market, and lets you interview them through an **AI model** (online, or a local Ollama model). Every step is documented and can be exported for coursework.
 
 🔗 **Live demo:** https://ootd-persona-lab.streamlit.app
 
 > Hosted on Streamlit Community Cloud. If the app has been asleep, click **"Yes, get this app back up!"** and wait a few seconds.
-> **Note:** the live interview bots need Ollama running on your own computer, so they **don't work in the online demo**. You can still browse the personas, load the 22 example Q&A pairs in *Findings & export*, and download every report. To interview the bots yourself, run the app locally (see below).
+> **Note:** the live interview bots work online when the owner has stored a `GROQ_API_KEY` in the app secrets on Streamlit (never in this repository). Without the key, they need Ollama on your own computer (see below).
 
 ![Overview](screenshots/01_overview.png)
 
@@ -18,8 +18,8 @@ The app follows a six-step research workflow:
 | 1. Human-first thinking | The team reviews draft hypotheses, records its own discussion, edits each persona and confirms that a human has reviewed it |
 | 2. Two personas | **Siraj** (a professional who travels) and **Amina** (a student), each with their own goals, budget, pain points and objections |
 | 3. Persona portraits | AI-generated fictional portraits, clearly labelled as fictional |
-| 4. Reusable persona bots | Each persona's profile is locked into a system prompt you can inspect, and a local Ollama model plays the persona |
-| 5. Structured interviews | 18 guided questions on daily routines, weather, onboarding, features, free vs. premium pricing, ads and privacy, plus free-text questions |
+| 4. Reusable persona bots | Each persona's profile is locked into a system prompt you can inspect, and an AI model plays the persona |
+| 5. Structured interviews | 27 guided questions on channels, the customer journey, daily routines, weather, onboarding, features, free vs. premium pricing, ads and privacy, plus free-text questions |
 | 6. Documentation | Evidence matrix, needs → feature mapping, a decision log of proposed changes to test, and exports in Markdown, JSON and CSV |
 
 All interview answers are **synthetic**. The app labels them clearly and never presents them as real customer evidence.
@@ -32,7 +32,7 @@ All interview answers are **synthetic**. The app labels them clearly and never p
 - **Findings & export:** evidence matrix, hypotheses, needs → features, decision checklist and downloads
 - **Research methods:** method, source traceability and limitations of the desk research
 
-## Run it locally (needed for the interview bots)
+## Run it locally with Ollama
 
 1. Install [Ollama](https://ollama.com/download) and open it.
 2. Download the model:
@@ -58,7 +58,7 @@ If Ollama is installed but not responding, run `ollama serve` in a separate term
 ```
 app.py             Streamlit interface (tabs, interview flow, exports)
 persona_data.py    Personas, question bank, hypotheses, needs → features, sources
-persona_engine.py  System prompt builder, question classifier, Ollama connection
+persona_engine.py  System prompt builder, question classifier, online AI and Ollama connection
 reporting.py       Evidence matrix, sample interviews, Markdown/JSON/CSV export
 assets/            OOTD badge and persona portraits
 screenshots/       Images used in this README
@@ -67,7 +67,7 @@ requirements.txt   Python dependencies
 
 ## Tech stack
 
-Python · Streamlit · Ollama (local LLM, default `llama3.2`)
+Python · Streamlit · Groq API (online, default `openai/gpt-oss-120b`) · Ollama (local LLM, default `llama3.2`)
 
 ## Limitations
 

@@ -4,7 +4,8 @@ Launch from VS Code terminal:
     python -m pip install -r requirements.txt
     python -m streamlit run app.py
 
-Interactive interviews run ONLY through a local Ollama model.
+Interviews use an online AI when GROQ_API_KEY is stored in the app secrets,
+otherwise a local Ollama model.
 Fictional customers describe their needs; OOTD is the proposed solution.
 """
 from __future__ import annotations
@@ -20,12 +21,24 @@ from persona_data import (
     GROUP_ASSUMPTIONS, PERSONAS, PROJECT, QUESTION_BANK, RECOMMENDATIONS,
     SOURCE_MAP, NEED_TO_FEATURE,
 )
-from persona_engine import (build_system_prompt, classify_question, get_reply,
+from persona_engine import (ONLINE_MODEL, build_system_prompt, classify_question, get_reply,
                             ollama_connection_info)
 from reporting import counts_for, report_markdown, sample_interviews, thematic_rows, to_csv, to_json
 
 ROOT = Path(__file__).resolve().parent
-ENGINE_LABEL = "Ollama (local AI)"
+
+
+def secret(name: str) -> str:
+    """Read a value from the Streamlit secrets; empty when none are stored."""
+    try:
+        return str(st.secrets.get(name, "")).strip()
+    except Exception:
+        return ""
+
+
+API_KEY = secret("GROQ_API_KEY")
+ONLINE = bool(API_KEY)
+ENGINE_LABEL = "Online AI (Groq)" if ONLINE else "Ollama (local AI)"
 
 
 def initialise() -> None:
@@ -63,10 +76,11 @@ def interview_once(persona_id: str, question: str, model: str) -> bool:
                 persona_id=persona_id, question=question,
                 history=get_history(persona_id), model=model,
                 team_notes=st.session_state[f"notes_{persona_id}"],
+                api_key=API_KEY,
             )
         st.session_state["interviews"][persona_id].append({
             "question": question.strip(), "answer": response,
-            "topic": classify_question(question), "mode": f"Ollama local AI · {model}",
+            "topic": classify_question(question), "mode": f"{ENGINE_LABEL} · {model}",
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         })
         return True
@@ -190,36 +204,42 @@ with st.sidebar:
     st.markdown("<div class='sidebar-tag'>style meets the forecast</div>", unsafe_allow_html=True)
     st.caption("MARKETING · PERSONA RESEARCH")
     st.markdown("---")
-    st.markdown("#### Local AI interview engine")
-    st.markdown("**Ollama only — no cloud AI key required**")
-    model = st.text_input("Local model name", value="llama3.2",
-                          help="Use a name shown by `ollama list`, e.g. llama3.2 or llama3.2:1b")
-    if st.button("↻ Check Ollama connection", use_container_width=True):
-        st.rerun()
-    connected, downloaded_models, connection_message = ollama_connection_info()
-    if connected:
-        st.success(connection_message)
-        if downloaded_models:
-            st.caption("Installed models: " + ", ".join(downloaded_models[:8]))
-        if not any((name == model or name.split(":")[0] == model.split(":")[0])
-                   for name in downloaded_models):
-            st.warning(f"Model '{model}' may be missing. Download it using the command below.")
+    if ONLINE:
+        model = secret("GROQ_MODEL") or ONLINE_MODEL
+        st.markdown("#### AI interview engine")
+        st.success("The online AI is ready. You do not need to install anything.")
+        st.caption(f"Model: {model}. Open the tab **Interview bots** to start.")
     else:
-        st.warning("Ollama is not running on this computer.")
-    with st.expander("Ollama installation and startup"):
-        st.markdown("1. Install Ollama from https://ollama.com/download/mac and open the app.\n"
-                    "2. In Terminal, download the model once:\n")
-        st.code("ollama pull llama3.2", language="bash")
-        st.markdown("3. Check which models are installed:")
-        st.code("ollama list", language="bash")
-        st.caption("If the app is not serving requests, run `ollama serve` "
-                   "in a separate terminal. Leave it running while interviewing.")
-        if not connected:
-            st.caption(connection_message)
+        st.markdown("#### Local AI interview engine")
+        st.markdown("**Ollama only — no cloud AI key required**")
+        model = st.text_input("Local model name", value="llama3.2",
+                              help="Use a name shown by `ollama list`, e.g. llama3.2 or llama3.2:1b")
+        if st.button("↻ Check Ollama connection", use_container_width=True):
+            st.rerun()
+        connected, downloaded_models, connection_message = ollama_connection_info()
+        if connected:
+            st.success(connection_message)
+            if downloaded_models:
+                st.caption("Installed models: " + ", ".join(downloaded_models[:8]))
+            if not any((name == model or name.split(":")[0] == model.split(":")[0])
+                       for name in downloaded_models):
+                st.warning(f"Model '{model}' may be missing. Download it using the command below.")
+        else:
+            st.warning("Ollama is not running on this computer.")
+        with st.expander("Ollama installation and startup"):
+            st.markdown("1. Install Ollama from https://ollama.com/download/mac and open the app.\n"
+                        "2. In Terminal, download the model once:\n")
+            st.code("ollama pull llama3.2", language="bash")
+            st.markdown("3. Check which models are installed:")
+            st.code("ollama list", language="bash")
+            st.caption("If the app is not serving requests, run `ollama serve` "
+                       "in a separate terminal. Leave it running while interviewing.")
+            if not connected:
+                st.caption(connection_message)
     st.markdown("---")
     st.markdown("**Research context**")
     st.caption("🇩🇪 Germany pilot · ages 16–30 in the group market study")
-    st.caption("2 fictional personas · 18 guided interview questions")
+    st.caption(f"2 fictional personas · {sum(map(len, QUESTION_BANK.values()))} guided interview questions")
     st.caption("Original OOTD brand assets and research included in the project ZIP")
     st.markdown("---")
     st.warning("All persona interviews are simulated, not actual customer evidence.", icon="⚠️")
@@ -263,7 +283,7 @@ with overview:
             ("01", "Two detailed customer personas", "Profiles with distinct goals, budgets and objections"),
             ("02", "Human-first thinking", "Editable team notes and explicit review confirmation"),
             ("03", "Persona images", "Two generated fictional portrait images"),
-            ("04", "Reusable persona bots", "Consistent fictional customers powered by local Ollama"),
+            ("04", "Reusable persona bots", "Consistent fictional customers powered by an AI model"),
             ("05", "Structured bot interviews", "Features, model, pricing, subscriptions and preferences"),
             ("06", "Document every step", "Prompts, questions, responses, decisions and sources export"),
         ]
@@ -296,7 +316,7 @@ with personas_tab:
 
 with interview_tab:
     st.subheader("Interview the fictional customers")
-    st.markdown("<p class='section-intro'>Interview Siraj and Amina as <b>potential customers</b>. They explain what they need from a future OOTD product, not what you should wear. The local Ollama AI follows their profiles and uses the previous conversation for context.</p>", unsafe_allow_html=True)
+    st.markdown("<p class='section-intro'>Interview Siraj and Amina as <b>potential customers</b>. They explain what they need from a future OOTD product, not what you should wear. The AI follows their profiles and uses the previous conversation for context.</p>", unsafe_allow_html=True)
     selector, engine_col = st.columns([.65, .35], gap="large")
     with selector:
         persona_id = st.radio("Interview subject", list(PERSONAS),
@@ -338,7 +358,7 @@ with interview_tab:
         if custom:
             if interview_once(persona_id, custom, model):
                 st.rerun()
-    st.caption("Every interview answer comes from your local Ollama model. There is no canned-answer fallback. These fictional personas are not real research participants.")
+    st.caption(f"Every interview answer comes from: {ENGINE_LABEL} · {model}. There is no canned-answer fallback. These fictional personas are not real research participants.")
 
 with findings_tab:
     st.subheader("Findings, conclusions and documentation")

@@ -254,6 +254,19 @@ NEED_TO_FEATURE = {
 # Questions adapted from market research report §5.3, supplemented for the
 # professor's explicit pricing, subscriptions and business-model task.
 QUESTION_BANK = {
+    "Channels & ads": [
+        "Where did you last discover a new app?",
+        "Which ads do you skip, and which do you watch to the end?",
+        "Where would an ad for OOTD annoy you?",
+        "What must you see in the first 3 seconds of an ad?",
+    ],
+    "Customer journey": [
+        "What would make you notice OOTD for the first time?",
+        "Before you try OOTD, what would you check or compare?",
+        "What would stop you during the download or the first setup?",
+        "What must happen in the first week so that you keep using OOTD?",
+        "When would you pay for Premium, and when would you tell a friend about OOTD?",
+    ],
     "Morning routine & pain points": [
         "Walk me through your morning outfit routine. What feels difficult?",
         "How often do you feel you have nothing to wear despite owning clothes?",

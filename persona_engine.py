@@ -1,11 +1,14 @@
 """Consistent persona interview simulation engines for OOTD.
 
-Ollama is the sole interactive chatbot engine. All answers are synthetic.
+Two engines: an online AI (Groq) when an API key is stored in the app secrets,
+otherwise the local Ollama model. All answers are synthetic.
 A prewritten example-response helper exists only to demonstrate the export.
 """
 from __future__ import annotations
 
 import json
+import os
+import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -148,6 +151,58 @@ def ollama_connection_info() -> tuple[bool, list[str], str]:
         )
 
 
+ONLINE_URL = "https://api.groq.com/openai/v1/chat/completions"
+ONLINE_MODEL = "openai/gpt-oss-120b"
+
+
+def answer_online(persona_id: str, question: str, history: list[dict[str, str]],
+                  api_key: str, model: str = ONLINE_MODEL, team_notes: str = "") -> str:
+    """Chat as a fictional customer using the online AI, so visitors install nothing."""
+    if persona_id not in PERSONAS:
+        raise ValueError(f"Unknown persona: {persona_id}")
+    messages = [{"role": "system", "content": build_system_prompt(persona_id, team_notes)}]
+    messages.extend({"role": m["role"], "content": m["content"]} for m in history[-8:]
+                    if m.get("role") in ("user", "assistant") and m.get("content"))
+    messages.append({"role": "user", "content": question})
+    body: dict[str, Any] = {"model": model, "messages": messages,
+                            "temperature": 0.7, "max_completion_tokens": 900}
+    if "gpt-oss" in model:
+        body["reasoning_effort"] = "low"
+    for attempt in range(2):
+        request = urllib.request.Request(
+            os.environ.get("OOTD_AI_URL", ONLINE_URL), data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}",
+                     "User-Agent": "ootd-persona-lab/1.0"}, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            result = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+            if not result.strip():
+                raise RuntimeError("The online AI gave no answer. Please ask again.")
+            return result.strip()
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                try:
+                    wait = float(exc.headers.get("retry-after") or 0)
+                except ValueError:
+                    wait = 0.0
+                if attempt == 0 and 0 < wait <= 45:
+                    time.sleep(wait + 1)
+                    continue
+                raise RuntimeError("The free limit of the online AI is reached. "
+                                   "Wait a few minutes, or try again tomorrow.") from exc
+            if exc.code in (401, 403):
+                raise RuntimeError("The online AI did not accept the API key. "
+                                   "The owner must check GROQ_API_KEY in the app secrets.") from exc
+            if exc.code == 404:
+                raise RuntimeError(f"The online AI does not know the model '{model}'. "
+                                   "The owner can set GROQ_MODEL in the app secrets.") from exc
+            raise RuntimeError(f"The online AI reported an error ({exc.code}). Please ask again.") from exc
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+            raise RuntimeError("The online AI could not be reached. Please ask again.") from exc
+    raise RuntimeError("The online AI gave no answer. Please ask again.")
+
+
 def answer_ollama(persona_id: str, question: str, history: list[dict[str, str]],
                   model: str = "llama3.2", team_notes: str = "") -> str:
     """Chat as a fictional customer using a real local Ollama model."""
@@ -195,13 +250,15 @@ def answer_ollama(persona_id: str, question: str, history: list[dict[str, str]],
 
 
 def get_reply(persona_id: str, question: str, history: list[dict[str, str]],
-              model: str = "llama3.2", team_notes: str = "") -> str:
-    """Always use the real local model for interactive interviews.
+              model: str = "llama3.2", team_notes: str = "", api_key: str = "") -> str:
+    """Always use a real model for interactive interviews.
 
-    Never silently substitute a scripted response if the local model fails.
+    Never silently substitute a scripted response if the model fails.
     """
     if not question.strip():
         raise ValueError("Please enter an interview question.")
     if len(question) > 1200:
         raise ValueError("Please shorten the question to 1,200 characters.")
+    if api_key:
+        return answer_online(persona_id, question.strip(), history, api_key, model, team_notes)
     return answer_ollama(persona_id, question.strip(), history, model, team_notes)

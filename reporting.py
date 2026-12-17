@@ -131,7 +131,7 @@ def report_markdown(entries: dict[str, list[dict[str, str]]],
             f"- **Privacy expectations:** {p['privacy_view']}", "",
         ])
     out.extend(["## 4. Reusable AI persona chatbots — exact prompts", "",
-                "Interactive bot interviews use only the locally installed Ollama model. "
+                "Interactive bot interviews use a real AI model: the online AI (Groq) or a local Ollama model. "
                 "The profiles below are passed as **system messages**, and conversation "
                 "history provides continuity. The bundled example transcripts are prewritten "
                 "and explicitly labelled as demonstrations; they are not real AI interviews.",
